@@ -1,0 +1,65 @@
+
+services:
+  mysql-toolkit:
+    image: mysql:8.0
+    container_name: mysql-toolkit
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: app_database
+      MYSQL_USER: dummy_root
+      MYSQL_PASSWORD: root
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./mysql-init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - toolkit-network
+  redis-toolkit:
+    image: redis:7.2-alpine
+    container_name: redis-toolkit
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+      - ./redis.conf:/usr/local/etc/redis/redis.conf:ro
+    networks:
+      - toolkit-network
+    command: redis-server /usr/local/etc/redis/redis.conf --appendonly yes
+    environment:
+      TZ: America/Sao_Paulo
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      timeout: 10s
+      retries: 5
+      start_period: 10s
+  s3_storage:
+    image: minio/minio:latest
+    container_name: toolkit-s3
+    ports:
+      - "9003:9000"
+      - "9004:9001"
+    environment:
+      MINIO_ROOT_USER: local_admin
+      MINIO_ROOT_PASSWORD: local_password
+    volumes:
+      - minio_data:/data
+    command: server /data --console-address ":9001"
+
+  mail_server:
+    image: axllent/mailpit:latest
+    container_name: smtp-toolkit
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+networks:
+  toolkit-network:
+    driver: bridge
+    name: toolkit-network
+
+volumes:
+  mysql_data:
+    name: mysql-toolkit-data
+  redis_data:
+    name: redis-toolkit-data
